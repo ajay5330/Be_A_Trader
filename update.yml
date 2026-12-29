@@ -1,0 +1,32 @@
+name: Update chart data
+on:
+  schedule:
+    - cron: '30 17 * * 1-5'   # Mon-Fri, 11:00 PM IST
+    - cron: '30 2 * * 6'      # Saturday 8:00 AM IST catch-up
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - run: python3 update.py
+      - name: Save and rebuild the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet && exit 0
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          # replace yesterday's data commit so the repository stays small
+          if [ "$(git log -1 --format=%s)" = "Update chart data" ]; then
+            git commit -a --amend --no-edit --date=now
+          else
+            git commit -am "Update chart data"
+          fi
+          git push --force-with-lease
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
